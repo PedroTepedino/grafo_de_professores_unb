@@ -20,7 +20,18 @@ html,body{margin:0;height:100%;overflow:hidden;font:13px/1.45 var(--font);color:
 
 /* lateral */
 #lateral{top:14px;left:14px;bottom:14px;width:304px;display:flex;flex-direction:column;overflow:hidden}
-#topo{padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+#topo{padding:16px 16px 12px;border-bottom:1px solid var(--line);flex:none}
+.titulo{display:flex;align-items:flex-start;gap:8px}
+.titulo>div{flex:1;min-width:0}
+.icbtn{flex:none;width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--mut);cursor:pointer;display:grid;place-items:center}
+.icbtn:hover{background:var(--soft);color:var(--fg)}
+#abreLateral{top:14px;left:14px;display:none;align-items:center;gap:8px;padding:6px 12px 6px 8px;border-radius:12px;cursor:pointer;font:inherit;font-weight:500;color:var(--fg)}
+#abreLateral:hover{background:#fafafa}
+#abreLateral .n{background:var(--acc-soft);color:#2a3f9e;border-radius:999px;padding:0 7px;font-size:11px;font-weight:600}
+#abreLateral .n:empty{display:none}
+body.semlateral #lateral{display:none}
+body.semlateral #abreLateral{display:flex}
+body.semlateral #legenda{left:14px}
 #lateral .rolo{overflow:auto;padding:4px 16px 16px;flex:1}
 h1{font-size:15px;font-weight:650;margin:0;letter-spacing:-.01em}
 .sub{color:var(--mut);font-size:11.5px;margin:2px 0 12px}
@@ -33,7 +44,7 @@ h1{font-size:15px;font-weight:650;margin:0;letter-spacing:-.01em}
 #resultados div.sel,#resultados div:hover{background:var(--soft)}
 .ic{display:inline-flex;flex:none;width:14px;justify-content:center}
 .extra{color:var(--sub);font-size:11px;margin-left:auto;white-space:nowrap;padding-left:8px}
-#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:118px;overflow:auto;padding-right:2px}
 #chips:empty{display:none}
 .chip{background:var(--acc-soft);color:#2a3f9e;border-radius:999px;padding:3px 4px 3px 9px;display:flex;gap:6px;align-items:center;cursor:pointer;max-width:100%;font-weight:500;font-size:12px}
 .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -104,6 +115,10 @@ a[data-no]:hover{color:var(--acc)}
 .barra .v{font-size:11px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
 .desc{font-size:12px;color:#3f3f46;background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:12px;line-height:1.5}
 .tag{font-size:10px;color:var(--mut);background:var(--soft);border-radius:5px;padding:1px 5px;flex:none}
+#tip{position:fixed;z-index:1000;left:0;top:0;max-width:270px;background:#18181b;color:#f4f4f5;font-size:11.5px;line-height:1.45;padding:7px 10px;border-radius:8px;pointer-events:none;opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+#tip.on{opacity:1;transform:none}
+h3[data-tip],summary[data-tip],.meta[data-tip]{cursor:help}
+h3[data-tip]::after{content:" ⓘ";color:#c4c4cc;font-weight:400;letter-spacing:0}
 kbd{font:10.5px var(--font);background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 </style>
 </head>
@@ -112,9 +127,13 @@ kbd{font:10.5px var(--font);background:var(--soft);border:1px solid var(--line);
 
 <aside id="lateral" class="card">
   <div id="topo">
-    <h1>Professores da UnB</h1>
-    <div class="sub" id="sub"></div>
-    <div class="busca">
+    <div class="titulo">
+      <div><h1>Professores da UnB</h1><div class="sub" id="sub"></div></div>
+      <button class="icbtn" id="fechaLateral" data-tip="Esconder este painel (atalho [ ). O botão “Filtros e busca” no canto traz ele de volta.">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15.5 10 13 12l2.5 2"/></svg>
+      </button>
+    </div>
+    <div class="busca" data-tip="Busca por nome de professor, departamento, unidade, programa de pós ou área do OpenAlex. Enter foca no resultado marcado; Shift+Enter adiciona ao foco. Atalho: /">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="text" placeholder="Professor, departamento, programa, área…" autocomplete="off">
       <div id="resultados"></div>
@@ -126,55 +145,63 @@ kbd{font:10.5px var(--font);background:var(--soft);border:1px solid var(--line);
   <div class="rolo">
     <div id="comum"></div>
 
-    <h3>Foco</h3>
+    <h3 data-tip="O foco são os nós selecionados (os chips acima). O mapa destaca o foco e os vizinhos dele pelas ligações ligadas em “Ligações”; o resto fica apagado.">Foco</h3>
     <div class="seg">
-      <label><input type="radio" name="modo" value="viz" checked><span>Vizinhança</span></label>
-      <label><input type="radio" name="modo" value="comum"><span>Em comum (2+)</span></label>
+      <label data-tip="Mostra o foco e todos os vizinhos de cada nó do foco."><input type="radio" name="modo" value="viz" checked><span>Vizinhança</span></label>
+      <label data-tip="Com 2 ou mais nós no foco, mostra só os vizinhos compartilhados por pelo menos 2 deles (ex.: as áreas em comum entre professores, ou os professores em comum entre duas áreas)."><input type="radio" name="modo" value="comum"><span>Em comum (2+)</span></label>
     </div>
-    <label class="row"><span class="tx">Reorganizar em anel</span><input type="checkbox" class="sw" id="radial"></label>
-    <label class="row"><span class="tx">Ligações entre os vizinhos</span><input type="checkbox" class="sw" id="entreViz"></label>
-    <label class="row"><span class="tx">Esconder o resto</span><input type="checkbox" class="sw" id="esconder"></label>
+    <label class="row" data-tip="Põe o foco no centro e os vizinhos num anel ao redor: quanto mais forte a ligação, mais perto do centro. Cada vizinho mantém a direção que tinha no mapa."><span class="tx">Reorganizar em anel</span><input type="checkbox" class="sw" id="radial"></label>
+    <label class="row" data-tip="Também desenha as ligações entre os próprios vizinhos, não só entre o foco e eles."><span class="tx">Ligações entre os vizinhos</span><input type="checkbox" class="sw" id="entreViz"></label>
+    <label class="row" data-tip="Esconde tudo o que não é foco nem vizinho, em vez de só apagar."><span class="tx">Esconder o resto</span><input type="checkbox" class="sw" id="esconder"></label>
     <div class="dica">Clique num nó para focar nele; <kbd>Shift</kbd>+clique adiciona ou tira.</div>
 
-    <h3>Nós</h3>
+    <h3 data-tip="Que tipos de nó aparecem no mapa. Departamentos, unidades e programas ficam no centro dos seus professores e não entram na construção do mapa.">Nós</h3>
     <div id="opNos"></div>
     <div class="seg" style="margin-top:8px">
-      <label><input type="radio" name="nivel" value="dominio"><span>Domínio</span></label>
-      <label><input type="radio" name="nivel" value="campo"><span>Campo</span></label>
-      <label><input type="radio" name="nivel" value="subcampo" checked><span>Subcampo</span></label>
-      <label><input type="radio" name="nivel" value="topico"><span>Tópico</span></label>
+      <label data-tip="Nível das áreas: os 4 domínios do OpenAlex (o mais geral)."><input type="radio" name="nivel" value="dominio"><span>Domínio</span></label>
+      <label data-tip="Nível das áreas: os 26 campos do OpenAlex."><input type="radio" name="nivel" value="campo"><span>Campo</span></label>
+      <label data-tip="Nível das áreas: os ~250 subcampos do OpenAlex."><input type="radio" name="nivel" value="subcampo" checked><span>Subcampo</span></label>
+      <label data-tip="Nível das áreas: os ~4500 tópicos do OpenAlex (o mais fino)."><input type="radio" name="nivel" value="topico"><span>Tópico</span></label>
     </div>
 
     <details open>
-      <summary>Ligações</summary>
+      <summary data-tip="Que tipos de ligação contam para achar os vizinhos do foco e aparecem desenhados.">Ligações</summary>
       <div id="opArestas"></div>
-      <div style="margin-top:10px">
-        <div class="linha"><span>Peso mínimo de área</span><span class="extra" id="minWv"></span></div>
-        <input type="range" id="minW" min="0" max="30" step="1" value="3">
-      </div>
-      <label class="row"><span class="tx">Sem foco: mostrar todas</span><input type="checkbox" class="sw" id="todas"></label>
+      <label class="row" data-tip="Sem nada no foco, desenha todas as ligações ligadas entre os nós visíveis. Com muitas ligações ligadas, pode ficar pesado."><span class="tx">Sem foco: mostrar todas</span><input type="checkbox" class="sw" id="todas"></label>
     </details>
 
     <details>
-      <summary>Aparência</summary>
+      <summary data-tip="Cores dos professores no mapa e nas listas.">Aparência</summary>
       <div class="meta" style="margin-bottom:6px">Cor dos professores</div>
       <div class="seg">
-        <label><input type="radio" name="cor" value="dominio" checked><span>Domínio</span></label>
-        <label><input type="radio" name="cor" value="uni"><span>Unidade</span></label>
+        <label data-tip="Cor pelo domínio do OpenAlex em que está a maior parte das obras do professor."><input type="radio" name="cor" value="dominio" checked><span>Domínio</span></label>
+        <label data-tip="Cor pela unidade (instituto ou faculdade)."><input type="radio" name="cor" value="uni"><span>Unidade</span></label>
+        <label data-tip="Cor pelo departamento (ou pela unidade, quando ela não tem departamentos)."><input type="radio" name="cor" value="dep"><span>Departamento</span></label>
       </div>
     </details>
   </div>
 </aside>
 
+<button id="abreLateral" class="card" data-tip="Mostrar o painel de busca e filtros (atalho [ ).">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M13 10l2.5 2-2.5 2"/></svg>
+  Filtros e busca <span class="n" id="nFoco"></span>
+</button>
+
 <div id="barra" class="card">
-  <span id="status"></span>
+  <span id="status" data-tip="Quantos nós e ligações estão destacados (ou visíveis, sem foco)."></span>
   <span class="sep"></span>
-  <button class="btn" id="zmenos" title="Afastar">−</button>
-  <button class="btn" id="zmais" title="Aproximar">+</button>
-  <button class="btn" id="zreset" title="Ver tudo">⤢</button>
+  <button class="btn" id="zfoco" data-tip="Enquadrar o foco: aproxima a câmera nos nós selecionados (ou no que está aberto na ficha).">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg></button>
+  <button class="btn" id="zviz" data-tip="Enquadrar o foco e os vizinhos: mostra tudo o que está destacado.">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="7" r="1.6"/><circle cx="19" cy="7" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="18" cy="17" r="1.6"/><path d="M10 11 6.3 7.8M14 11l3.7-3.2M10.2 13.6 7.3 16.8M13.9 13.5l2.8 2.6"/></svg></button>
+  <span class="sep"></span>
+  <button class="btn" id="zmenos" data-tip="Afastar">−</button>
+  <button class="btn" id="zmais" data-tip="Aproximar">+</button>
+  <button class="btn" id="zreset" data-tip="Ver o mapa inteiro">⤢</button>
 </div>
 
-<div id="legenda" class="card"></div>
+<div id="legenda" class="card" data-tip="Forma = tipo do nó. Cor = a opção escolhida em Aparência (as áreas sempre pelo domínio)."></div>
+<div id="tip"></div>
 <aside id="painel" class="card"></aside>
 
 <script src="dados.js"></script>
@@ -203,21 +230,21 @@ const NIVEL_PT = {dominio: "domínio", campo: "campo", subcampo: "subcampo", top
 const FADE = "#dcdcd8";
 const FORMA = {prof: "circulo", area: "losango", unidade: "quadrado", departamento: "quadrado", programa: "hexagono"};
 const TIPOS_NO = {
-  prof: {rot: "Professores", cor: "#71717a", on: true},
-  area: {rot: "Áreas (OpenAlex)", cor: "#71717a", on: true},
-  unidade: {rot: "Unidades", cor: "#18181b", on: false},
-  departamento: {rot: "Departamentos", cor: "#495057", on: true},
-  programa: {rot: "Programas de pós", cor: "#e8890c", on: false},
+  prof: {rot: "Professores", cor: "#71717a", on: true, dica: "Professores da UnB. Ficam no mapa perto dos tópicos mais parecidos com as obras deles (Qwen3-Embedding-8B). Tamanho: nº de obras."},
+  area: {rot: "Áreas (OpenAlex)", cor: "#71717a", on: true, dica: "Áreas da taxonomia do OpenAlex. O mapa é um UMAP dos tópicos; subcampo, campo e domínio ficam no centro dos seus tópicos. O nível é escolhido logo abaixo."},
+  unidade: {rot: "Unidades", cor: "#18181b", on: false, dica: "Institutos e faculdades, no centro dos seus professores."},
+  departamento: {rot: "Departamentos", cor: "#495057", on: true, dica: "Departamentos, no centro dos seus professores."},
+  programa: {rot: "Programas de pós", cor: "#e8890c", on: false, dica: "Programas de pós-graduação (professores permanentes e colaboradores), no centro dos seus professores."},
 };
 const TIPOS_ARESTA = {
-  pesquisa:   {rot: "Professor → área", cor: "#a5b4ec", on: true},
-  grupo_area: {rot: "Grupo → área (média)", cor: "#f2c47a", on: true},
-  membro:     {rot: "Professor → grupo", cor: "#c4c4c0", on: true},
-  similar:    {rot: "Similaridade temática", cor: "#a1a19b", on: false},
-  coautoria:  {rot: "Coautoria", cor: "#f08c7a", on: false},
-  orientacao: {rot: "Orientação", cor: "#5fb873", on: false},
-  banca:      {rot: "Banca", cor: "#c4a2ee", on: false},
-  hierarquia: {rot: "Área → área-mãe", cor: "#c9c9c4", on: false},
+  pesquisa:   {rot: "Professor → área", cor: "#a5b4ec", on: true, dica: "Liga o professor às áreas onde estão pelo menos 3% das obras dele (cada obra vai para o tópico mais próximo, com peso pelo tipo de obra). Espessura: a fração."},
+  grupo_area: {rot: "Grupo → área (média)", cor: "#f2c47a", on: true, dica: "Liga departamento, unidade ou programa às áreas: média das frações dos seus professores."},
+  membro:     {rot: "Professor → grupo", cor: "#c4c4c0", on: true, dica: "Liga o professor ao departamento, à unidade e aos programas de pós dele."},
+  similar:    {rot: "Similaridade temática", cor: "#a1a19b", on: false, dica: "Os 8 professores mais parecidos com cada um: similaridade Chamfer entre os conjuntos de obras (Qwen3-Embedding-8B)."},
+  coautoria:  {rot: "Coautoria", cor: "#f08c7a", on: false, dica: "Publicaram juntos (id Lattes do coautor ou o mesmo DOI nos dois currículos). Espessura: nº de obras."},
+  orientacao: {rot: "Orientação", cor: "#5fb873", on: false, dica: "Um orientou o outro, que depois virou professor da UnB."},
+  banca:      {rot: "Banca", cor: "#c4a2ee", on: false, dica: "Participaram das mesmas bancas. Espessura: nº de bancas."},
+  hierarquia: {rot: "Área → área-mãe", cor: "#c9c9c4", on: false, dica: "Liga cada área à área-mãe: tópico → subcampo → campo → domínio."},
 };
 const ROT_TIPO = {prof: "professor", area: "área", unidade: "unidade", departamento: "departamento", programa: "programa de pós"};
 
@@ -240,6 +267,8 @@ function hsl2hex(h, s, l) {
 }
 const UNIDADES = [...new Set(D.profs.map(p => p.uni))].sort();
 const UNI_COR = Object.fromEntries(UNIDADES.map((u, i) => [u, hsl2hex((i * 137.508) % 360, 62, 48)]));
+const DEPS = [...new Set(D.profs.map(p => p.dep))].sort();
+const DEP_COR = Object.fromEntries(DEPS.map((d, i) => [d, hsl2hex((i * 137.508) % 360, 58 + 14 * (i % 2), [42, 55, 34][i % 3])]));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const pct = w => (100 * w).toFixed(w < 0.1 ? 1 : 0) + "%";
@@ -350,8 +379,10 @@ function calculaRadial() {
 
 // ---------------------------------------------------------------- aparência
 function corNo(a) {
-  if (a.tipo === "prof") return S.cor === "uni" ? (UNI_COR[a.d.uni] || "#888") : (DOM_COR[a.d.dom] || "#888");
+  if (a.tipo === "prof") return (S.cor === "uni" ? UNI_COR[a.d.uni] : S.cor === "dep" ? DEP_COR[a.d.dep] : DOM_COR[a.d.dom]) || "#888";
   if (a.tipo === "area") return DOM_COR[a.d.dominio] || "#888";
+  if (a.tipo === "departamento" && S.cor === "dep" && DEP_COR[a.d.rotulo]) return DEP_COR[a.d.rotulo];
+  if (a.tipo === "unidade" && S.cor === "uni" && UNI_COR[a.d.rotulo]) return UNI_COR[a.d.rotulo];
   return TIPOS_NO[a.tipo].cor;
 }
 function tamAresta(a) {
@@ -433,13 +464,15 @@ function vizinhos(id, tipos, filtro = () => true) {
   });
   return out.sort((x, y) => (typeof y.w === "number" ? y.w : 0) - (typeof x.w === "number" ? x.w : 0));
 }
-const link = (u, ua, txt) => `<a data-no="${esc(u)}">${esc(txt ?? ua.label)}</a>`;
+const DICA_LINK = "Clique: focar e abrir a ficha · Shift+clique: adicionar ao foco";
+const link = (u, ua, txt) => `<a data-no="${esc(u)}" data-tip="${DICA_LINK}">${esc(txt ?? ua.label)}</a>`;
+const h3 = (txt, dica) => `<h3 data-tip="${esc(dica)}">${txt}</h3>`;
 function barras(lista, max, cor) {
-  if (!lista.length) return `<div class="meta">nada acima do peso mínimo</div>`;
+  if (!lista.length) return `<div class="meta">nenhuma com ≥ 3% das obras</div>`;
   const m = max ?? Math.max(...lista.map(x => x.w));
   return lista.map(x => `<div class="barra"><div class="nm">${link(x.u, x.ua)}</div>
     <div class="bg"><i style="width:${(100 * x.w / m).toFixed(1)}%;background:${cor ? cor(x) : corNo(x.ua)}"></i></div>
-    <div class="v">${pct(x.w)}</div></div>`).join("");
+    <div class="v" data-tip="fração das obras">${pct(x.w)}</div></div>`).join("");
 }
 function itens(lista, extra) {
   if (!lista.length) return `<div class="meta">nenhum</div>`;
@@ -450,13 +483,13 @@ const doNivel = ua => ua.tipo === "area" && ua.nivel === S.nivel;
 function cabecalho(id, a, titulo, meta) {
   const noFoco = S.foco.includes(id);
   const tipo = a.tipo === "area" ? "área · " + NIVEL_PT[a.nivel] : ROT_TIPO[a.tipo];
-  return `<button id="fecha" title="Fechar">×</button>
+  return `<button id="fecha" data-tip="Fechar a ficha (Esc)">×</button>
     <div class="tipo">${icone(a.tipo, corNo(a), 10)}${esc(tipo)}</div>
     <h2>${esc(titulo)}</h2><div class="meta">${meta}</div>
     <div class="acoes">
-      <button class="btn pri" data-acao="so">Focar só aqui</button>
-      <button class="btn" data-acao="alterna">${noFoco ? "Tirar do foco" : "Adicionar ao foco"}</button>
-      <button class="btn" data-acao="expande" title="Adiciona ao foco os vizinhos visíveis mais fortes">Expandir</button>
+      <button class="btn pri" data-acao="so" data-tip="Troca o foco por este nó.">Focar só aqui</button>
+      <button class="btn" data-acao="alterna" data-tip="${noFoco ? "Tira este nó do foco, mantendo os outros." : "Adiciona este nó ao foco, mantendo os outros (para comparar ou ver o que têm em comum)."}">${noFoco ? "Tirar do foco" : "Adicionar ao foco"}</button>
+      <button class="btn" data-acao="expande" data-tip="Adiciona ao foco este nó e os 40 vizinhos mais fortes dele, pelas ligações ligadas.">Expandir</button>
     </div>`;
 }
 
@@ -472,13 +505,13 @@ function painelProf(id, a) {
   const sigaa = `https://sigaa.unb.br/sigaa/public/docente/portal.jsf?siape=${encodeURIComponent(p.siape)}`;
   const dep = G.hasNode("d:" + p.dep) ? link("d:" + p.dep, G.getNodeAttributes("d:" + p.dep), p.dep) : esc(p.dep);
   return cabecalho(id, a, p.nome, `${dep} · ${esc(p.depnome)}<br>
-      ${p.obras} obras${anos ? " · " + anos : ""}${p.ingresso ? " · na UnB desde " + p.ingresso.slice(0, 4) : ""} · <a href="${sigaa}" target="_blank" rel="noopener" style="color:var(--acc)">SIGAA ↗</a>`)
-    + `<h3>Programas de pós</h3>${itens(progs, x => (x.w || "").toLowerCase())}`
-    + `<h3>Áreas · ${NIVEL_PT[S.nivel]}</h3>${barras(areas)}`
-    + `<h3>Mais parecidos</h3>${itens(sim, x => x.ua.d.dep + " · " + x.w.toFixed(2))}`
-    + `<h3>Coautores na UnB (${coaTodos.length})</h3>${itens(coaTodos.slice(0, 10), x => x.ua.d.dep + " · " + x.w)}`
-    + (ori.length ? `<h3>Orientação (${ori.length})</h3>${itens(ori, x => x.ua.d.dep)}` : "")
-    + (ban.length ? `<h3>Bancas juntos</h3>${itens(ban, x => x.ua.d.dep + " · " + x.w)}` : "");
+      ${p.obras} obras${anos ? " · " + anos : ""}${p.ingresso ? " · na UnB desde " + p.ingresso.slice(0, 4) : ""} · <a href="${sigaa}" target="_blank" rel="noopener" style="color:var(--acc)" data-tip="Abre a página pública do professor no SIGAA.">SIGAA ↗</a>`)
+    + h3("Programas de pós", "Programas de pós-graduação em que é permanente ou colaborador.") + itens(progs, x => (x.w || "").toLowerCase())
+    + h3(`Áreas · ${NIVEL_PT[S.nivel]}`, "Fração das obras do professor em cada área do nível escolhido (as com pelo menos 3%). Troque o nível em Nós, na lateral.") + barras(areas)
+    + h3("Mais parecidos", "Os professores com obras mais parecidas: similaridade Chamfer entre os conjuntos de obras (Qwen3-Embedding-8B), de 0 a 1.") + itens(sim, x => x.ua.d.dep + " · " + x.w.toFixed(2))
+    + h3(`Coautores na UnB (${coaTodos.length})`, "Professores da UnB com quem publicou; o número é a quantidade de obras juntos.") + itens(coaTodos.slice(0, 10), x => x.ua.d.dep + " · " + x.w)
+    + (ori.length ? h3(`Orientação (${ori.length})`, "Professores da UnB que orientou ou que o orientaram.") + itens(ori, x => x.ua.d.dep) : "")
+    + (ban.length ? h3("Bancas juntos", "Professores com quem mais participou de bancas; o número é a quantidade.") + itens(ban, x => x.ua.d.dep + " · " + x.w) : "");
 }
 
 function painelArea(id, a) {
@@ -492,10 +525,10 @@ function painelArea(id, a) {
   const porTipo = t => grupos.filter(x => x.ua.tipo === t).slice(0, 10);
   return cabecalho(id, a, d.nome, `${cadeia.length ? cadeia.join(" › ") : esc(DOM_PT[d.dominio] || d.dominio)}<br>${d.n || 0} professores com ≥ 2% das obras`)
     + (d.desc ? `<div class="desc">${esc(d.desc)}</div>` : "")
-    + (filhos.length ? `<h3>Subáreas (${filhos.length})</h3>${itens(filhos.slice(0, 15), x => (x.ua.d.n || 0) + " profs")}` : "")
-    + `<h3>Professores (fração das obras)</h3>${barras(profs, 1)}`
-    + `<h3>Departamentos</h3>${barras(porTipo("departamento"), null, () => TIPOS_NO.departamento.cor)}`
-    + `<h3>Programas de pós</h3>${barras(porTipo("programa"), null, () => TIPOS_NO.programa.cor)}`;
+    + (filhos.length ? h3(`Subáreas (${filhos.length})`, "Áreas filhas desta, com o nº de professores que têm pelo menos 2% das obras nelas.") + itens(filhos.slice(0, 15), x => (x.ua.d.n || 0) + " profs") : "")
+    + h3("Professores (fração das obras)", "Professores com mais obras nesta área, em fração das obras de cada um.") + barras(profs, 1)
+    + h3("Departamentos", "Média das frações dos professores de cada departamento nesta área.") + barras(porTipo("departamento"), null, x => corNo(x.ua))
+    + h3("Programas de pós", "Média das frações dos professores de cada programa nesta área.") + barras(porTipo("programa"), null, () => TIPOS_NO.programa.cor);
 }
 
 function painelGrupo(id, a) {
@@ -504,8 +537,8 @@ function painelGrupo(id, a) {
   const areas = vizinhos(id, ["grupo_area"], doNivel).filter(x => x.w >= S.minW);
   const extra = a.tipo === "programa" ? (x => (x.w ? x.w.toLowerCase() + " · " : "") + x.ua.d.dep) : (x => x.ua.d.obras + " obras");
   return cabecalho(id, a, g.rotulo, `${esc(g.nome)} · ${g.n} professores`)
-    + `<h3>Áreas · ${NIVEL_PT[S.nivel]} (média dos membros)</h3>${barras(areas)}`
-    + `<h3>Professores</h3>${itens(membros.slice(0, 60), extra)}`
+    + h3(`Áreas · ${NIVEL_PT[S.nivel]} (média dos membros)`, "Média das frações dos professores em cada área do nível escolhido.") + barras(areas)
+    + h3("Professores", a.tipo === "programa" ? "Membros do programa (permanente ou colaborador) e o departamento de cada um." : "Membros, do que tem mais obras para o que tem menos.") + itens(membros.slice(0, 60), extra)
     + (membros.length > 60 ? `<div class="meta">+ ${membros.length - 60}</div>` : "");
 }
 
@@ -556,10 +589,11 @@ document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document
 function desenhaChips() {
   document.getElementById("chips").innerHTML = S.foco.map(id => {
     const a = G.getNodeAttributes(id);
-    return `<div class="chip" data-chip="${esc(id)}" title="${esc(a.label)}">${icone(a.tipo, corNo(a), 9)}<span>${esc(a.label)}</span><b data-tira="${esc(id)}">×</b></div>`;
+    return `<div class="chip" data-chip="${esc(id)}" data-tip="${esc(a.label)} · clique para abrir a ficha; × tira do foco">${icone(a.tipo, corNo(a), 9)}<span>${esc(a.label)}</span><b data-tira="${esc(id)}">×</b></div>`;
   }).join("");
+  document.getElementById("nFoco").textContent = S.foco.length ? S.foco.length + " no foco" : "";
   document.getElementById("acoesFoco").innerHTML = S.foco.length
-    ? `<button class="btn" id="limpa">Limpar foco</button><span class="meta">${ATIVO ? ATIVO.size : 0} nós no foco e vizinhos</span>` : "";
+    ? `<button class="btn" id="limpa" data-tip="Tira todos os nós do foco e volta ao mapa inteiro.">Limpar foco</button><span class="meta">${ATIVO ? ATIVO.size : 0} nós no foco e vizinhos</span>` : "";
   const lb = document.getElementById("limpa");
   if (lb) lb.onclick = () => defineFoco([]);
 }
@@ -575,7 +609,7 @@ function desenhaComum() {
   if (FOCO.size < 2) { el.innerHTML = ""; return; }
   const l = [...CAND.entries()].filter(([u, c]) => c.n >= 2 && !FOCO.has(u))
     .sort((x, y) => y[1].n - x[1].n || y[1].w - x[1].w).slice(0, 25);
-  el.innerHTML = `<h3>Em comum (${l.length < 25 ? l.length : "25+"})</h3>` + (l.length
+  el.innerHTML = h3(`Em comum (${l.length < 25 ? l.length : "25+"})`, "Vizinhos compartilhados por 2 ou mais nós do foco. O número mostra a quantos nós do foco cada um está ligado.") + (l.length
     ? `<ul class="lista">${l.map(([u, c]) => { const ua = G.getNodeAttributes(u);
         return `<li><span class="ic">${icone(ua.tipo, corNo(ua), 9)}</span>${link(u, ua)}<span class="extra">${c.n}/${FOCO.size}</span></li>`; }).join("")}</ul>`
     : `<div class="meta">nada com as ligações ligadas</div>`);
@@ -588,7 +622,7 @@ document.getElementById("comum").addEventListener("click", ev => {
 function opcoes(elId, tipos, conj, iconeDe) {
   const el = document.getElementById(elId);
   el.innerHTML = Object.entries(tipos).map(([t, m]) =>
-    `<label class="row"><span class="ic">${iconeDe(t, m)}</span><span class="tx">${m.rot}</span><input type="checkbox" class="sw" value="${t}" ${conj.has(t) ? "checked" : ""}></label>`).join("");
+    `<label class="row" data-tip="${esc(m.dica || "")}"><span class="ic">${iconeDe(t, m)}</span><span class="tx">${m.rot}</span><input type="checkbox" class="sw" value="${t}" ${conj.has(t) ? "checked" : ""}></label>`).join("");
   el.addEventListener("change", ev => {
     const t = ev.target.value;
     ev.target.checked ? conj.add(t) : conj.delete(t);
@@ -601,23 +635,28 @@ opcoes("opArestas", TIPOS_ARESTA, S.arestas, (t, m) => `<span class="traco" styl
 const radios = (nome, fn) => document.querySelectorAll(`input[name=${nome}]`).forEach(r => r.addEventListener("change", ev => fn(ev.target.value)));
 radios("modo", v => { S.modo = v; recalcula(); });
 radios("nivel", v => { S.nivel = v; recalcula(); if (S.sel) mostra(S.sel); });
-radios("cor", v => { S.cor = v; recalcula(); });
+radios("cor", v => { S.cor = v; recalcula(); if (S.sel) mostra(S.sel); });
 document.getElementById("entreViz").onchange = ev => { S.entreViz = ev.target.checked; recalcula(); };
 document.getElementById("esconder").onchange = ev => { S.esconder = ev.target.checked; recalcula(); };
 document.getElementById("radial").onchange = ev => { S.radial = ev.target.checked; recalcula(); if (!S.radial) renderer.getCamera().animatedReset({duration: 350}); };
 document.getElementById("todas").onchange = ev => { S.todas = ev.target.checked; recalcula(); };
-const minW = document.getElementById("minW");
-const atualizaMinW = () => { S.minW = +minW.value / 100; document.getElementById("minWv").textContent = minW.value + "% das obras"; };
-minW.oninput = () => { atualizaMinW(); recalcula(); if (S.sel) mostra(S.sel); };
-atualizaMinW();
 
 function desenhaLegenda() {
   let h = `<div class="t">Formas</div>` + ["prof", "area", "departamento", "programa"].map(t =>
     `<div>${icone(t, "#52525b", 10)}${t === "departamento" ? "unidade / departamento" : ROT_TIPO[t]}</div>`).join("");
   if (S.cor === "dominio" || S.nos.has("area"))
     h += `<div class="t">Cor · domínio</div>` + Object.entries(DOM_COR).map(([d, c]) => `<div>${icone("prof", c, 9)}${DOM_PT[d]}</div>`).join("");
-  if (S.cor === "uni" && S.nos.has("prof"))
-    h += `<div class="t">Professores · unidade</div>` + UNIDADES.map(u => `<div>${icone("prof", UNI_COR[u], 9)}${esc(u)}</div>`).join("");
+  if ((S.cor === "uni" || S.cor === "dep") && S.nos.has("prof")) {
+    const chave = S.cor === "uni" ? "uni" : "dep", CORES = S.cor === "uni" ? UNI_COR : DEP_COR;
+    let lista = S.cor === "uni" ? UNIDADES : DEPS;
+    if (ATIVO) {
+      const tem = new Set();
+      for (const u of ATIVO) { const a = G.getNodeAttributes(u); if (a.tipo === "prof") tem.add(a.d[chave]); }
+      lista = lista.filter(x => tem.has(x));
+    }
+    h += `<div class="t">Professores · ${S.cor === "uni" ? "unidade" : "departamento"}${ATIVO ? " (no foco)" : ""}</div>`
+      + lista.map(x => `<div>${icone("prof", CORES[x], 9)}${esc(x)}</div>`).join("");
+  }
   document.getElementById("legenda").innerHTML = h;
 }
 function status() {
@@ -630,7 +669,7 @@ function status() {
 const INDICE = [];
 G.forEachNode((id, a) => {
   const extra = a.tipo === "prof" ? a.d.dep : a.tipo === "area" ? NIVEL_PT[a.nivel] : a.tipo === "unidade" ? "unidade" : a.d.nome || "";
-  INDICE.push({id, tipo: a.tipo, cor: corNo(a), nome: a.label, extra,
+  INDICE.push({id, tipo: a.tipo, nome: a.label, extra,
                n: norm(a.label + " " + (a.tipo === "area" ? "" : a.d.nome || "")),
                ordem: {area: 0, departamento: 1, unidade: 1, programa: 1, prof: 2}[a.tipo]});
 });
@@ -644,7 +683,7 @@ function busca() {
     .sort((a, b) => (b.n.startsWith(t) - a.n.startsWith(t)) || a.ordem - b.ordem || a.nome.length - b.nome.length).slice(0, 30);
   cursor = 0;
   res.innerHTML = achados.length ? achados.map((x, i) =>
-    `<div data-i="${i}" class="${i === 0 ? "sel" : ""}"><span class="ic">${icone(x.tipo, x.cor, 10)}</span><span>${esc(x.nome)}</span><span class="extra">${esc(x.extra)}</span></div>`).join("")
+    `<div data-i="${i}" class="${i === 0 ? "sel" : ""}"><span class="ic">${icone(x.tipo, corNo(G.getNodeAttributes(x.id)), 10)}</span><span>${esc(x.nome)}</span><span class="extra">${esc(x.extra)}</span></div>`).join("")
     : `<div style="color:var(--mut);cursor:default">nada encontrado</div>`;
   res.style.display = "block";
 }
@@ -672,7 +711,18 @@ res.addEventListener("mousedown", ev => {
 });
 q.addEventListener("blur", () => setTimeout(() => res.style.display = "none", 150));
 document.addEventListener("keydown", ev => {
-  if (ev.key === "/" && document.activeElement !== q) { ev.preventDefault(); q.focus(); }
+  if (ev.key === "/" && document.activeElement !== q) {
+    ev.preventDefault(); document.body.classList.remove("semlateral"); q.focus();
+  }
+});
+
+// ---------------------------------------------------------------- lateral recolhível
+const alternaLateral = () => document.body.classList.toggle("semlateral");
+document.getElementById("fechaLateral").onclick = alternaLateral;
+document.getElementById("abreLateral").onclick = alternaLateral;
+document.addEventListener("keydown", ev => {
+  const t = ev.target;
+  if (ev.key === "[" && !(t instanceof HTMLInputElement)) alternaLateral();
 });
 
 // ---------------------------------------------------------------- câmera e início
@@ -680,6 +730,39 @@ const cam = renderer.getCamera();
 document.getElementById("zmais").onclick = () => cam.animatedZoom({duration: 250});
 document.getElementById("zmenos").onclick = () => cam.animatedUnzoom({duration: 250});
 document.getElementById("zreset").onclick = () => cam.animatedReset({duration: 300});
+function enquadra(ids) {
+  const pts = [...ids].map(id => renderer.getNodeDisplayData(id)).filter(Boolean);
+  if (!pts.length) { cam.animatedReset({duration: 300}); return; }
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const ratio = Math.max(0.08, Math.max(x1 - x0, y1 - y0) * 1.4);
+  cam.animate({x: (x0 + x1) / 2, y: (y0 + y1) / 2, ratio}, {duration: 450});
+}
+document.getElementById("zfoco").onclick = () => enquadra(S.foco.length ? S.foco : (S.sel ? [S.sel] : []));
+document.getElementById("zviz").onclick = () => enquadra(ATIVO ? ATIVO : (S.sel ? [S.sel] : []));
+
+// ---------------------------------------------------------------- dicas (tooltips)
+const tip = document.getElementById("tip");
+let tipT = null, tipEl = null;
+function escondeTip() { clearTimeout(tipT); tip.classList.remove("on"); }
+document.addEventListener("mouseover", ev => {
+  const el = ev.target.closest ? ev.target.closest("[data-tip]") : null;
+  if (el === tipEl) return;
+  tipEl = el;
+  escondeTip();
+  if (!el || !el.dataset.tip) return;
+  tipT = setTimeout(() => {
+    tip.textContent = el.dataset.tip;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.bottom + 8;
+    if (y + h > innerHeight - 8) y = r.top - h - 8;
+    x = Math.max(8, Math.min(innerWidth - w - 8, x));
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+    tip.classList.add("on");
+  }, 380);
+});
+document.addEventListener("mousedown", escondeTip);
+document.addEventListener("scroll", escondeTip, true);
 document.getElementById("sub").textContent =
   `${D.profs.length.toLocaleString("pt-BR")} professores · ${D.areas.length.toLocaleString("pt-BR")} áreas · ${D.grupos.length} grupos`;
 recalcula();
