@@ -139,6 +139,13 @@ a[data-no]:hover{color:var(--acc)}
 .ir:hover{background:var(--soft);color:var(--acc)!important}
 .mais{margin-top:6px;width:100%}
 code{font-size:11px;background:var(--soft);padding:0 4px;border-radius:4px}
+.card{z-index:2}
+#laco{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+body.modo-laco #laco{pointer-events:auto;cursor:crosshair}
+#laco path{fill:rgba(59,91,219,.08);stroke:#3b5bdb;stroke-width:1.5;stroke-dasharray:5 4;stroke-linejoin:round}
+#barra .btn.ativo{background:var(--acc-soft);color:var(--acc)}
+#avisoLaco{top:62px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:10px;font-size:12px;color:var(--mut);display:none}
+body.modo-laco #avisoLaco{display:block}
 #tip{position:fixed;z-index:1000;left:0;top:0;max-width:270px;background:#18181b;color:#f4f4f5;font-size:11.5px;line-height:1.45;padding:7px 10px;border-radius:8px;pointer-events:none;opacity:0;transform:translateY(2px);transition:opacity .12s,transform .12s;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 #tip.on{opacity:1;transform:none}
 h3[data-tip],summary[data-tip],.meta[data-tip]{cursor:help}
@@ -185,7 +192,7 @@ kbd{font:10.5px var(--font);background:var(--soft);border:1px solid var(--line);
         <label data-tip="Nomes só ao passar o mouse (e o do nó aberto na ficha)."><input type="radio" name="nomes" value="mouse"><span>Mouse</span></label>
       </div>
     </div>
-    <div class="dica">Clique num nó para focar nele; <kbd>Shift</kbd>+clique adiciona ou tira.</div>
+    <div class="dica">Clique num nó para focar nele; <kbd>Shift</kbd>+clique adiciona ou tira. Para escolher vários professores de uma região, use o laço (tecla <kbd>L</kbd>).</div>
 
     <h3 data-tip="Que tipos de nó aparecem no mapa. Departamentos, unidades e programas ficam no centro dos seus professores e não entram na construção do mapa.">Nós</h3>
     <div id="opNos"></div>
@@ -226,12 +233,16 @@ kbd{font:10.5px var(--font);background:var(--soft);border:1px solid var(--line);
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg></button>
   <button class="btn" id="zviz" data-tip="Enquadrar o foco e os vizinhos: mostra tudo o que está destacado.">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="7" r="1.6"/><circle cx="19" cy="7" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="18" cy="17" r="1.6"/><path d="M10 11 6.3 7.8M14 11l3.7-3.2M10.2 13.6 7.3 16.8M13.9 13.5l2.8 2.6"/></svg></button>
+  <button class="btn" id="bLaco" data-tip="Laço (tecla L): desenhe um contorno no mapa e os professores dentro dele viram o foco. Shift ao soltar adiciona ao foco atual. Esc cancela.">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21c1.5-1 2-2.5 1.6-4"/><ellipse cx="13" cy="9" rx="8" ry="5.5" stroke-dasharray="3 2.5"/><circle cx="8" cy="15.6" r="1.6"/></svg></button>
   <span class="sep"></span>
   <button class="btn" id="zmenos" data-tip="Afastar">−</button>
   <button class="btn" id="zmais" data-tip="Aproximar">+</button>
   <button class="btn" id="zreset" data-tip="Ver o mapa inteiro">⤢</button>
 </div>
 
+<svg id="laco"><path d=""/></svg>
+<div id="avisoLaco" class="card">Desenhe um contorno em volta dos professores · <kbd>Shift</kbd> ao soltar adiciona ao foco · <kbd>Esc</kbd> cancela</div>
 <div id="legenda" class="card" data-tip="Forma = tipo do nó. Cor = a opção escolhida em Aparência (as áreas sempre pelo domínio)."></div>
 <div id="tip"></div>
 <aside id="painel" class="card"></aside>
@@ -978,6 +989,65 @@ function enquadra(ids) {
 }
 document.getElementById("zfoco").onclick = () => enquadra(S.foco.length ? S.foco : (S.sel ? [S.sel] : []));
 document.getElementById("zviz").onclick = () => enquadra(ATIVO ? ATIVO : (S.sel ? [S.sel] : []));
+
+// ---------------------------------------------------------------- laço: desenhar e selecionar
+const laco = document.getElementById("laco"), lacoPath = laco.querySelector("path");
+let lacoPts = null;
+const emLaco = () => document.body.classList.contains("modo-laco");
+function modoLaco(on) {
+  document.body.classList.toggle("modo-laco", on);
+  document.getElementById("bLaco").classList.toggle("ativo", on);
+  lacoPts = null;
+  lacoPath.setAttribute("d", "");
+}
+document.getElementById("bLaco").onclick = () => modoLaco(!emLaco());
+function dentro(x, y, P) {                 // ponto no polígono (par/ímpar)
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+function profsNoLaco(P) {                  // professores visíveis (inclusive os apagados) dentro do contorno
+  const r = document.getElementById("sigma").getBoundingClientRect(), out = [];
+  G.forEachNode((n, a) => {
+    if (a.tipo !== "prof") return;
+    const d = renderer.getNodeDisplayData(n);
+    if (!d || d.hidden) return;
+    const v = renderer.framedGraphToViewport(d);
+    if (dentro(v.x + r.left, v.y + r.top, P)) out.push(n);
+  });
+  return out;
+}
+laco.addEventListener("pointerdown", ev => {
+  lacoPts = [[ev.clientX, ev.clientY]];
+  laco.setPointerCapture(ev.pointerId);
+});
+laco.addEventListener("pointermove", ev => {
+  if (!lacoPts) return;
+  const u = lacoPts[lacoPts.length - 1];
+  if (Math.hypot(ev.clientX - u[0], ev.clientY - u[1]) < 3) return;
+  lacoPts.push([ev.clientX, ev.clientY]);
+  lacoPath.setAttribute("d", "M" + lacoPts.map(p => p.join(",")).join("L") + "Z");
+});
+laco.addEventListener("pointerup", ev => {
+  if (!lacoPts) return;
+  const P = lacoPts;
+  lacoPts = null;
+  lacoPath.setAttribute("d", "");
+  if (P.length < 3) return;
+  const sel = profsNoLaco(P);
+  if (!sel.length) { document.getElementById("status").textContent = "nenhum professor dentro do laço"; return; }
+  defineFoco(ev.shiftKey ? [...S.foco, ...sel] : sel);
+  modoLaco(false);
+});
+document.addEventListener("keydown", ev => {
+  const t = ev.target;
+  if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return;
+  if (ev.key === "l" || ev.key === "L") modoLaco(!emLaco());
+  else if (ev.key === "Escape" && emLaco()) modoLaco(false);
+});
 
 // ---------------------------------------------------------------- dicas (tooltips)
 const tip = document.getElementById("tip");
