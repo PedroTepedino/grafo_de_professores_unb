@@ -233,7 +233,7 @@ const TIPOS_NO = {
   prof: {rot: "Professores", cor: "#71717a", on: true, dica: "Professores da UnB. Ficam no mapa perto dos tópicos mais parecidos com as obras deles (Qwen3-Embedding-8B). Tamanho: nº de obras."},
   area: {rot: "Áreas (OpenAlex)", cor: "#71717a", on: true, dica: "Áreas da taxonomia do OpenAlex. O mapa é um UMAP dos tópicos; subcampo, campo e domínio ficam no centro dos seus tópicos. O nível é escolhido logo abaixo."},
   unidade: {rot: "Unidades", cor: "#18181b", on: false, dica: "Institutos e faculdades, no centro dos seus professores."},
-  departamento: {rot: "Departamentos", cor: "#495057", on: true, dica: "Departamentos, no centro dos seus professores."},
+  departamento: {rot: "Departamentos", cor: "#495057", on: true, dica: "Departamentos, no centro dos seus professores. Unidades sem departamentos (ex.: FD, FM, FCTE) também aparecem aqui."},
   programa: {rot: "Programas de pós", cor: "#e8890c", on: false, dica: "Programas de pós-graduação (professores permanentes e colaboradores), no centro dos seus professores."},
 };
 const TIPOS_ARESTA = {
@@ -296,7 +296,9 @@ const S = {
 };
 let FOCO = new Set(), ATIVO = null, ARESTAS_ATIVAS = new Set(), CAND = new Map(), POS = null;
 
-const tipoOk = a => S.nos.has(a.tipo) && (a.tipo !== "area" || a.nivel === S.nivel);
+// unidade sem departamentos (semdep) também aparece na camada de departamentos
+const tipoOk = a => (S.nos.has(a.tipo) || (a.tipo === "unidade" && a.d.semdep && S.nos.has("departamento")))
+  && (a.tipo !== "area" || a.nivel === S.nivel);
 const pesoOk = ea => !(ea.tipo === "pesquisa" || ea.tipo === "grupo_area") || ea.w >= S.minW;
 
 function arestaOk(ea, u, ua) {
@@ -383,6 +385,7 @@ function corNo(a) {
   if (a.tipo === "area") return DOM_COR[a.d.dominio] || "#888";
   if (a.tipo === "departamento" && S.cor === "dep" && DEP_COR[a.d.rotulo]) return DEP_COR[a.d.rotulo];
   if (a.tipo === "unidade" && S.cor === "uni" && UNI_COR[a.d.rotulo]) return UNI_COR[a.d.rotulo];
+  if (a.tipo === "unidade" && S.cor === "dep" && a.d.semdep && DEP_COR[a.d.rotulo]) return DEP_COR[a.d.rotulo];
   return TIPOS_NO[a.tipo].cor;
 }
 function tamAresta(a) {
@@ -503,7 +506,8 @@ function painelProf(id, a) {
   const ban = vizinhos(id, ["banca"]).slice(0, 8);
   const anos = p.anos && p.anos[0] ? `${p.anos[0]}–${p.anos[1]}` : "";
   const sigaa = `https://sigaa.unb.br/sigaa/public/docente/portal.jsf?siape=${encodeURIComponent(p.siape)}`;
-  const dep = G.hasNode("d:" + p.dep) ? link("d:" + p.dep, G.getNodeAttributes("d:" + p.dep), p.dep) : esc(p.dep);
+  const idDep = G.hasNode("d:" + p.dep) ? "d:" + p.dep : "u:" + p.uni;   // sem departamento: a unidade
+  const dep = G.hasNode(idDep) ? link(idDep, G.getNodeAttributes(idDep), p.dep) : esc(p.dep);
   return cabecalho(id, a, p.nome, `${dep} · ${esc(p.depnome)}<br>
       ${p.obras} obras${anos ? " · " + anos : ""}${p.ingresso ? " · na UnB desde " + p.ingresso.slice(0, 4) : ""} · <a href="${sigaa}" target="_blank" rel="noopener" style="color:var(--acc)" data-tip="Abre a página pública do professor no SIGAA.">SIGAA ↗</a>`)
     + h3("Programas de pós", "Programas de pós-graduação em que é permanente ou colaborador.") + itens(progs, x => (x.w || "").toLowerCase())
