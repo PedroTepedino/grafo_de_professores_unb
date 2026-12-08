@@ -135,6 +135,13 @@ a[data-no]:hover{color:var(--acc)}
 .obt{line-height:1.35}
 .obm{color:var(--mut);font-size:11px;margin-top:2px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
 .cad{color:var(--sub)}
+.comp{display:grid;grid-template-columns:54px 30px 1fr;gap:6px;align-items:center;font-size:11px;color:var(--mut);margin-top:2px}
+.comp .bg{height:4px;background:#f0f0f2;border-radius:3px;overflow:hidden;display:block}
+.comp .bg i{display:block;height:100%;border-radius:3px}
+.comp .pc{text-align:right;font-variant-numeric:tabular-nums}
+.comp .tn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddc .barra{padding:3px 0}
+.ddc .barra .nm{display:flex;gap:4px;align-items:baseline;font-size:12px}
 .ir{color:var(--sub)!important;font-size:12px;padding:0 3px;border-radius:4px;text-decoration:none}
 .ir:hover{background:var(--soft);color:var(--acc)!important}
 .mais{margin-top:6px;width:100%}
@@ -629,10 +636,50 @@ painel.addEventListener("toggle", ev => {
 }, true);
 
 const cadeia = t => { const x = TOP[t]; return x ? `${x[0]} › ${x[1]} › ${x[2]} › ${x[3]}` : "sem tópico"; };
-const linhaObra = (comTopico) => o => `<div class="ob"><div class="obt">${esc(o[0]) || "<i>sem título</i>"}</div>
-  <div class="obm"><span class="tag">${TIPO_CURTO[D.tipos[o[2]]] || "?"}</span>${o[1] || "s/ ano"}${comTopico ? ` · <span class="cad">${esc(cadeia(o[3]))}</span>` : ""}</div></div>`;
+// composição da obra: os 3 tópicos mais próximos, % = softmax das similaridades (τ = 0,03)
+const composicao = o => {
+  const c = o[4] && o[4].length ? o[4] : (o[3] >= 0 ? [[o[3], 100]] : []);
+  if (!c.length) return `<div class="comp meta">sem tópico</div>`;
+  return c.map(([t, q]) => {
+    const x = TOP[t], cor = x ? (DOM_COR[x[3]] || "#a1a1aa") : "#a1a1aa";
+    return `<div class="comp" data-tip="${esc(cadeia(t))}"><span class="bg"><i style="width:${q}%;background:${cor}"></i></span><span class="pc">${q}%</span><span class="tn">${esc(x ? x[0] : "?")}</span></div>`;
+  }).join("");
+};
+const linhaObra = o => `<div class="ob"><div class="obt">${esc(o[0]) || "<i>sem título</i>"}</div>
+  <div class="obm"><span class="tag">${TIPO_CURTO[D.tipos[o[2]]] || "?"}</span>${o[1] || "s/ ano"}</div>${composicao(o)}</div>`;
 const barraMini = (frac, cor) => `<span class="bg mini"><i style="width:${Math.max(2, 100 * frac).toFixed(1)}%;background:${cor}"></i></span>`;
 const irPara = (u) => `<a class="ir" data-no="${esc(u)}" data-tip="${DICA_LINK}">↗</a>`;
+
+const FILHO = {dominio: "campo", campo: "subcampo", subcampo: "topico"};
+const DICA_AREA_OBRAS = "Clique para ver as obras do professor que caíram aqui (cada obra vai para o tópico de maior %, mostrado na composição dela).";
+
+// agrupa obras por área num nível, com o peso por tipo de obra do exportador
+function agrupaObras(obras, nivel) {
+  const por = new Map();
+  for (const o of obras) {
+    const nm = areaDaObra(o, nivel);
+    if (!nm) continue;
+    const w = D.pesos_tipo[D.tipos[o[2]]] ?? 0.5;
+    let e = por.get(nm);
+    if (!e) { e = {nm, nivel, w: 0, obras: []}; por.set(nm, e); }
+    e.w += w; e.obras.push(o);
+  }
+  return [...por.values()].sort((x, y) => y.w - x.w);
+}
+// menu de uma área do professor: barra = fração das obras dele; dentro, as subáreas (com
+// barras) ou, no nível de tópico, as obras
+function menuAreaProf(e, tot, max) {
+  const aid = e.nivel[0] + ":" + e.nm, ua = G.hasNode(aid) ? G.getNodeAttributes(aid) : null;
+  const cor = ua ? corNo(ua) : (DOM_COR[TOP[e.obras[0][3]]?.[3]] || "#a1a1aa");
+  const resumo = `<div class="ddl"><span class="nm">${esc(e.nm)}</span>${ua ? irPara(aid) : ""}<span class="v" data-tip="fração das obras do professor · nº de obras">${pct(e.w / tot)} · ${e.obras.length}</span></div>
+      <div class="bg"><i style="width:${(100 * e.w / max).toFixed(1)}%;background:${cor}"></i></div>`;
+  const filho = FILHO[e.nivel];
+  if (!filho) return menu(resumo, linhaObra, e.obras, DICA_AREA_OBRAS);
+  const subs = agrupaObras(e.obras, filho);
+  const m = subs.length ? subs[0].w : 1;
+  return menu(resumo, x => menuAreaProf(x, tot, m), subs,
+    `Clique para ver como esta área se divide em ${NIVEL_PT[filho]}s (fração das obras do professor em cada um); cada ${NIVEL_PT[filho]} abre nas obras.`);
+}
 
 async function preencheProf(id) {
   const elA = document.getElementById("secAreas"), elO = document.getElementById("secObras");
@@ -644,37 +691,18 @@ async function preencheProf(id) {
     return;
   }
   if (S.sel !== id) return;
-  // áreas no nível escolhido, com o mesmo peso por tipo de obra do exportador
-  const por = new Map();
-  let tot = 0;
-  for (const o of obras) {
-    const nm = areaDaObra(o, S.nivel);
-    if (!nm) continue;
-    const w = D.pesos_tipo[D.tipos[o[2]]] ?? 0.5;
-    tot += w;
-    let e = por.get(nm);
-    if (!e) { e = {nm, w: 0, obras: []}; por.set(nm, e); }
-    e.w += w; e.obras.push(o);
-  }
-  const lista = [...por.values()].sort((x, y) => y.w - x.w);
-  const max = lista.length ? lista[0].w : 1;
-  const item = e => {
-    const aid = S.nivel[0] + ":" + e.nm, ua = G.hasNode(aid) ? G.getNodeAttributes(aid) : null;
-    const cor = ua ? corNo(ua) : "#a1a1aa";
-    return menu(`<div class="ddl"><span class="nm">${esc(e.nm)}</span>${ua ? irPara(aid) : ""}<span class="v">${pct(e.w / tot)} · ${e.obras.length}</span></div>
-      <div class="bg"><i style="width:${(100 * e.w / max).toFixed(1)}%;background:${cor}"></i></div>`,
-      linhaObra(false), e.obras, "Clique para ver as obras do professor que caíram nesta área (o tópico mais próximo de cada obra).");
-  };
+  const lista = agrupaObras(obras, S.nivel);
+  const tot = lista.reduce((t, e) => t + e.w, 0) || 1, max = lista.length ? lista[0].w : 1;
   const princ = lista.filter(e => e.w / tot >= 0.03), resto = lista.filter(e => e.w / tot < 0.03);
-  elA.innerHTML = (princ.length ? princ.map(item).join("") : `<div class="meta">nenhuma área com ≥ 3% das obras</div>`)
-    + (resto.length ? `<details class="dd"><summary><div class="ddl"><span class="nm meta">Outras ${resto.length} áreas (menos de 3% cada)</span></div></summary><div class="ddc">${resto.map(item).join("")}</div></details>` : "")
+  elA.innerHTML = (princ.length ? princ.map(e => menuAreaProf(e, tot, max)).join("") : `<div class="meta">nenhuma área com ≥ 3% das obras</div>`)
+    + (resto.length ? `<details class="dd"><summary><div class="ddl"><span class="nm meta">Outras ${resto.length} áreas (menos de 3% cada)</span></div></summary><div class="ddc">${resto.map(e => menuAreaProf(e, tot, max)).join("")}</div></details>` : "")
     + `<div class="meta" style="margin-top:6px">${obras.filter(o => o[3] < 0).length} obras sem tópico ficam de fora.</div>`;
-  // obras por tipo
   const porTipo = new Map();
   for (const o of obras) { const t = D.tipos[o[2]]; if (!porTipo.has(t)) porTipo.set(t, []); porTipo.get(t).push(o); }
   elO.innerHTML = ORDEM_TIPOS.filter(t => porTipo.has(t)).map(t => menu(
-    `<div class="ddl"><span class="nm">${TIPO_PT[t]}</span><span class="v">${porTipo.get(t).length}</span></div>`,
-    linhaObra(true), porTipo.get(t), `Clique para ver cada obra deste tipo com o tópico dela (tópico › subcampo › campo › domínio).`)).join("");
+    `<div class="ddl"><span class="nm">${TIPO_PT[t]}</span><span class="v">${porTipo.get(t).length}</span></div>
+     <div class="bg"><i style="width:${(100 * porTipo.get(t).length / obras.length).toFixed(1)}%;background:#a1a1aa"></i></div>`,
+    linhaObra, porTipo.get(t), "Clique para ver cada obra deste tipo e a composição dela: os 3 tópicos mais próximos, com a % de cada um.")).join("");
   document.getElementById("nObras").textContent = `(${obras.length})`;
 }
 
@@ -693,9 +721,9 @@ function painelProf(id, a) {
   setTimeout(() => preencheProf(id), 0);
   return cabecalho(id, a, p.nome, `${dep}${uni} · ${esc(p.depnome)}<br>
       ${p.obras} obras${anos ? " · " + anos : ""}${p.ingresso ? " · na UnB desde " + p.ingresso.slice(0, 4) : ""} · <a href="${sigaa}" target="_blank" rel="noopener" style="color:var(--acc)" data-tip="Abre a página pública do professor no SIGAA.">SIGAA ↗</a>`)
-    + h3(`Áreas · ${NIVEL_PT[S.nivel]}`, "Fração das obras do professor em cada área do nível escolhido (peso por tipo de obra; cada obra vai para o tópico mais próximo dela). Clique numa área para ver as obras que a formaram; ↗ foca na área. Troque o nível em Nós, na lateral.")
+    + h3(`Áreas · ${NIVEL_PT[S.nivel]}`, "Fração das obras do professor em cada área do nível escolhido (peso por tipo de obra; cada obra conta para o seu tópico de maior %). Clique numa área para ver as subáreas dela, também com barras, até chegar nas obras; ↗ foca na área. Troque o nível em Nós, na lateral.")
     + `<div id="secAreas"><div class="meta">carregando obras…</div></div>`
-    + h3(`Obras <span id="nObras"></span>`, "Todas as obras do professor por tipo. Clique num tipo para ver cada obra com o ano e o tópico dela.")
+    + h3(`Obras <span id="nObras"></span>`, "Todas as obras do professor por tipo. Clique num tipo para ver cada obra com o ano e a composição dela: os 3 tópicos mais próximos, com a % de cada um (softmax das similaridades). Passe o mouse num tópico para ver subcampo, campo e domínio.")
     + `<div id="secObras"></div>`
     + h3("Programas de pós", "Programas de pós-graduação em que é permanente ou colaborador.") + itens(progs, x => (x.w || "").toLowerCase())
     + h3("Mais parecidos", "Os professores com obras mais parecidas: similaridade Chamfer entre os conjuntos de obras (Qwen3-Embedding-8B), de 0 a 1.") + itens(sim, x => x.ua.d.dep + " · " + x.w.toFixed(2))
@@ -704,13 +732,20 @@ function painelProf(id, a) {
     + (ban.length ? h3("Bancas juntos", "Professores com quem mais participou de bancas; o número é a quantidade.") + itens(ban, x => x.ua.d.dep + " · " + x.w) : "");
 }
 
-// professores agrupados (por departamento, por área...) em menus
-function menusDeProfs(grupos, total, rotuloDe, corDe, dica) {
-  return grupos.map(g => menu(
-    `<div class="ddl"><span class="ic">${g.icone || ""}</span><span class="nm">${esc(rotuloDe(g))}</span>${g.id && G.hasNode(g.id) ? irPara(g.id) : ""}<span class="v">${g.ps.length} prof${g.ps.length > 1 ? "s" : ""}${g.extra ? " · " + g.extra : ""}</span></div>
-     <div class="bg"><i style="width:${(100 * g.ps.length / total).toFixed(1)}%;background:${corDe(g)}"></i></div>`,
-    x => `<div class="ob lin"><span class="ic">${icone("prof", corNo(x.ua), 8)}</span>${link(x.u, x.ua)}<span class="extra">${x.ua.d.dep} · ${pct(x.w)}</span></div>`,
-    g.ps, dica)).join("");
+// professores agrupados (por departamento, por área...) em menus. Resumo: barra = g.val (fração
+// média das obras); dentro: cada professor com a barra da fração das obras dele.
+function menusDeProfs(grupos, rotuloDe, corDe, dica, dicaVal) {
+  const max = Math.max(1e-9, ...grupos.map(g => g.val || 0));
+  return grupos.map(g => {
+    const m = g.ps.length ? g.ps[0].w : 1;
+    return menu(
+      `<div class="ddl"><span class="ic">${g.icone || ""}</span><span class="nm">${esc(rotuloDe(g))}</span>${g.id && G.hasNode(g.id) ? irPara(g.id) : ""}<span class="v" data-tip="${esc(dicaVal)}">${g.ps.length} prof${g.ps.length > 1 ? "s" : ""} · ${pct(g.val || 0)}</span></div>
+       <div class="bg"><i style="width:${(100 * (g.val || 0) / max).toFixed(1)}%;background:${corDe(g)}"></i></div>`,
+      x => `<div class="barra"><div class="nm"><span class="ic">${icone("prof", corNo(x.ua), 8)}</span> ${link(x.u, x.ua)} <span class="meta">· ${esc(x.ua.d.dep)}</span></div>
+        <div class="bg"><i style="width:${(100 * x.w / m).toFixed(1)}%;background:${corNo(x.ua)}"></i></div>
+        <div class="v" data-tip="fração das obras do professor nesta área">${pct(x.w)}</div></div>`,
+      g.ps, dica);
+  }).join("");
 }
 
 function painelArea(id, a) {
@@ -730,13 +765,19 @@ function painelArea(id, a) {
     }
     porDep.get(dep).ps.push(x);
   }
-  const deps = [...porDep.values()].sort((x, y) => y.ps.length - x.ps.length || x.dep.localeCompare(y.dep));
+  const deps = [...porDep.values()];
+  for (const g of deps) {
+    const nDep = G.hasNode(g.id) ? G.getNodeAttributes(g.id).d.n : g.ps.length;
+    g.val = g.ps.reduce((t, x) => t + x.w, 0) / Math.max(1, nDep);
+  }
+  deps.sort((x, y) => y.ps.length - x.ps.length || y.val - x.val);
   const progs = vizinhos(id, ["grupo_area"], ua => ua.tipo === "programa").slice(0, 10);
   return cabecalho(id, a, d.nome, `${cad.length ? cad.join(" › ") : esc(DOM_PT[d.dominio] || d.dominio)}<br>${profs.length} professores com esta área entre as principais, em ${deps.length} departamentos`)
     + (d.desc ? `<div class="desc">${esc(d.desc)}</div>` : "")
-    + h3(`Professores por departamento (${deps.length})`, "Quantos professores de cada departamento têm esta área entre as principais (pelo menos 3% das obras). Clique num departamento para ver quem são e a fração das obras de cada um; ↗ foca no departamento.")
-    + (deps.length ? menusDeProfs(deps, profs.length, g => g.dep, g => DEP_COR[g.dep] || "#a1a1aa",
-        "Clique para ver os professores deste departamento nesta área.") : `<div class="meta">nenhum</div>`)
+    + h3(`Professores por departamento (${deps.length})`, "Quantos professores de cada departamento têm esta área entre as principais (pelo menos 3% das obras). A barra é a fração média das obras do departamento nesta área. Clique num departamento para ver quem são, com a barra de cada um; ↗ foca no departamento.")
+    + (deps.length ? menusDeProfs(deps, g => g.dep, g => DEP_COR[g.dep] || "#a1a1aa",
+        "Clique para ver os professores deste departamento nesta área, com a fração das obras de cada um.",
+        "nº de professores com esta área entre as principais · fração média das obras do departamento nesta área") : `<div class="meta">nenhum</div>`)
     + (filhos.length ? h3(`Subáreas (${filhos.length})`, "Áreas filhas desta, com o nº de professores que têm pelo menos 2% das obras nelas.") + itens(filhos.slice(0, 20), x => (x.ua.d.n || 0) + " profs") : "")
     + h3("Professores com mais obras aqui", "Os 15 professores com maior fração das obras nesta área.") + barras(profs.slice(0, 15), 1)
     + h3("Programas de pós", "Média das frações dos professores de cada programa nesta área.") + barras(progs, null, () => TIPOS_NO.programa.cor);
@@ -754,8 +795,8 @@ function painelGrupo(id, a) {
       por.get(x.u).ps.push({u: m.u, ua: m.ua, w: x.w});
     }
   const areas = [...por.values()];
-  areas.forEach(e => { e.ps.sort((x, y) => y.w - x.w); e.extra = media.has(e.id) ? pct(media.get(e.id)) + " das obras" : ""; });
-  areas.sort((x, y) => y.ps.length - x.ps.length || (media.get(y.id) || 0) - (media.get(x.id) || 0));
+  areas.forEach(e => { e.ps.sort((x, y) => y.w - x.w); e.val = e.ps.reduce((t, x) => t + x.w, 0) / Math.max(1, membros.length); });
+  areas.sort((x, y) => y.ps.length - x.ps.length || y.val - x.val);
   const extraProf = a.tipo === "programa" ? (x => (x.w ? x.w.toLowerCase() + " · " : "") + x.ua.d.dep) : (x => x.ua.d.obras + " obras");
   let deps = "";
   if (a.tipo === "unidade" || a.tipo === "programa") {
@@ -769,8 +810,9 @@ function painelGrupo(id, a) {
       deps = h3(`Departamentos (${l.length})`, "De que departamentos vêm os professores, e quantos de cada.") + itens(l, x => x.n + " profs");
   }
   return cabecalho(id, a, g.rotulo, `${esc(g.nome)}<br>${g.n} professores · ${areas.length} áreas (${NIVEL_PT[S.nivel]}) entre as principais deles`)
-    + h3(`Áreas · ${NIVEL_PT[S.nivel]} (${areas.length})`, "Áreas que aparecem entre as principais (pelo menos 3% das obras) dos professores daqui, ordenadas pelo nº de professores. A % é a média das frações dos membros. Clique numa área para ver quem são; ↗ foca na área. Troque o nível em Nós, na lateral.")
-    + (areas.length ? menusDeProfs(areas, membros.length, e => e.ua.label, e => corNo(e.ua), "Clique para ver os professores daqui que têm esta área entre as principais.") : `<div class="meta">nenhuma</div>`)
+    + h3(`Áreas · ${NIVEL_PT[S.nivel]} (${areas.length})`, "Áreas que aparecem entre as principais (pelo menos 3% das obras) dos professores daqui, ordenadas pelo nº de professores. A barra é a fração média das obras dos membros na área. Clique numa área para ver quem são, com a barra de cada um; ↗ foca na área. Troque o nível em Nós, na lateral.")
+    + (areas.length ? menusDeProfs(areas, e => e.ua.label, e => corNo(e.ua), "Clique para ver os professores daqui que têm esta área entre as principais, com a fração das obras de cada um.",
+        "nº de professores com esta área entre as principais · fração média das obras dos membros nesta área") : `<div class="meta">nenhuma</div>`)
     + deps
     + h3(`Professores (${membros.length})`, a.tipo === "programa" ? "Membros do programa (permanente ou colaborador) e o departamento de cada um." : "Membros, do que tem mais obras para o que tem menos.") + itens(membros.slice(0, 80), extraProf)
     + (membros.length > 80 ? `<div class="meta">+ ${membros.length - 80}</div>` : "");
